@@ -1,3 +1,4 @@
+I'll edit this up to be an actual wiki page instead of just a copy-pasted file later, but here's what I'm thinking for the Webhooks API.
 ```python
 # Just as a meta note, this file is following Python syntax rules, not strict
 # JSON rules. The webhook API will be using JSON, it's just a bit easier for me
