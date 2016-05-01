@@ -1,41 +1,11 @@
-I'll edit this up to be an actual wiki page instead of just a copy-pasted file later, but here's what I'm thinking for the Webhooks API.
+Just as a meta note, this code blocks on this page are using Python syntax, not JSON. The webhook API will be using JSON, it was just a bit faster for me to write it up like this. I'm going to be going through and fixing up this page later (moving comments out of code blocks and into tables probably, JSON syntax), this is just to start getting some feedback if possible.
+
+## `request_submit`
+Fired when a Request is submitted to a Division.Note that this will be fired multiple times if a Request is moved to a new Division. This is an attempt to ease the eventual transition when I work on separating Killmail info from Requests (see Github issue #46 for details).
+
+### Example
 ```python
-# Just as a meta note, this file is following Python syntax rules, not strict
-# JSON rules. The webhook API will be using JSON, it's just a bit easier for me
-# to write this document like this.
-
-event_types = {
-    # These event types will be able to be registered on a division as well as
-    # by an individual user on their own requests.
-    'request_submit': ('Fired when a Request is submitted to a Division.'
-                       'Note that this will be fired multiple times if a '
-                       'Request is moved to a new Division. This is an attempt'
-                       ' to ease the eventual transition when I work on '
-                       'separating Killmail info from Requests (see Github '
-                       'issue #46 for details).'),
-    'action_add': ('Fired when an Action is added to a Request. Actions are'
-                   ' things that change a Request\'s status, in addition to'
-                   ' comments.'),
-    'status_change': ('Convenience event for when an API consumer doesn\'t '
-                      'need all of the information of the `action` event. This'
-                      'event type does not fire when a comment is added to a'
-                      ' Request.'),
-    'comment_add': ('Counterpart to the `status` event type. Will only fire '
-                    'when a comment is added to a Request.'),
-    'payout_change': 'Fired when the base payout of a Request is changed.',
-    'modifier_change': ('Fired when a modifier is added to a Request or '
-                        'voided.'),
-    # These event types will be able to to registered on an entire app
-    # instance, and will need to be configured by a site-wide admin
-    'note_add': 'Fired when a Note is added to a User.',
-    'role_change': ('Fired when a Permission is added to or removed to from a'
-                    ' Division.'),
-    'login': 'Fired when a User logs in.',
-    'division_add': 'Fired when a Division is created.',
-}
-
-
-request_submit_hook = {
+{
     # All hook payloads will have an 'event' data member with one of the event
     # types listed above.
     'event': 'request_submit',
@@ -105,12 +75,15 @@ request_submit_hook = {
     },
     'details': 'Some text here.',
 }
+```
 
-# The consumer MAY respond to a request. Not sure how I'm going to do this (a
-# new HTTP request? Response to the original request?).
+### Consumer Response
+The consumer MAY respond to a request. Not sure how I'm going to do this (a new HTTP request? Response to the original request?).
+
+```python
 request_submit_response = {
     # All of these members are optional.
-    'payout': 20000000, # Sets the base payout for the request
+    'payout': '20000000', # Sets the base payout for the request
     'actions': [ # These actions are added in order.
         {
             'type': 'comment', # Required. One of 'approved', 'rejected',
@@ -138,7 +111,13 @@ request_submit_response = {
         },
     ],
 }
+```
 
+## `action_add`
+Fired when an Action is added to a Request. Actions are things that change a Request's status, in addition to comments.
+
+### Example
+```python
 action_add_hook = {
     'event': 'action_add',
     'action': { # The action that triggered this hook
@@ -232,7 +211,7 @@ action_add_hook = {
                 'note': '',
                 'timestamp':'2015-07-02T19:47:00',
                 'id': 543, # The ID number of the modifier.
-                'void': null, # If a modifier has not been voided (ie: it is
+                'void': null, # If a modifier has not been voided (i.e.: it is
                               # still active), this member will be null.
             },
             {
@@ -263,13 +242,17 @@ action_add_hook = {
         'payout': '37000000',
     },
 }
+```
+
+### Consumer Response
+Identical to the `request_submit` response with the exception that if a consumer's response includes an `actions` member, that consumer will *not* receive an event notification for those action(s) when they are added.
 
 
-# If a consumer's response includes an 'actions' member, that consumer will
-# *not* recieve an event notification for those action(s) when they are added.
-action_add_response = request_submit_response
+## `status_change`
+Convenience event for when an API consumer doesn't need all of the information of the `action_add` event. This event type does not fire when a comment is added to a Request.
 
-
+### Example
+```python
 status_change_hook = {
     'event': 'status_change',
     'href': 'http://example.com/requests/123456789',
@@ -283,8 +266,16 @@ status_change_hook = {
         'name': 'paxswill',
     },
 }
+```
 
+### Consumer Response
+The convenience hooks will not be able to respond. If a consumer wants to do that, they'll have to use the `action_add` hook. Do note that read-only access will be available (somehow) to consumers via the link in the `href` member.
 
+## `comment_add`
+Counterpart to the `status` event type. Will only fire when a comment is added to a Request.
+
+### Example
+```python
 comment_add_hook = {
     'event': 'comment_add',
     'href': 'http://example.com/requests/123456789',
@@ -296,15 +287,17 @@ comment_add_hook = {
         'name': 'paxswill',
     },
 }
+```
+
+### Consumer Response
+As mentioned above, the convenience hooks will not be able to respond.
 
 
-# The convenience hooks will not be able to respond. If a consumer wants to do
-# that, they'll have to use the action_add hook. Do note that read-only access
-# will be available (somehow) to consumers via the link in the href member.
-status_change_response = None
-comment_add_response = None
+## `payout_change`
+Fired when the base payout of a Request is changed.
 
-
+### Example
+```python
 payout_change_hook = {
     'event': 'payout_change',
     # Note, that even though the base and computed payouts are included for
@@ -330,12 +323,16 @@ payout_change_hook = {
     },
     'request': action_add_hook['request'],
 }
+```
 
-# If a consumer's response includes a 'payout' member, that consumer will *not*
-# recieve an event for that payout change.
-payout_change_response = request_submit_response
+### Consumer Response
+Identical to the `request_submit` response with the exception that if a consumer's response includes a `payout` member, that consumer will *not* receive an event notification for that payout change.
 
+## `modifier_change`
+Fired when a modifier is added to a Request or voided.
 
+### Example
+```python
 modifier_change_hook = {
     'event': 'modifier_change',
     'modifier': { # The modifier that has been added or voided
@@ -364,42 +361,16 @@ modifier_change_hook = {
     }
     'request': action_add_hook['request'],
 }
+```
 
+### Consumer Response
+Identical to the `request_submit` response with the exception that if a consumer's response includes a `modifiers` member, that consumer will *not* receive event notifications for those modifiers.
 
-# If a consumer's response includes a 'modifiers' member, that consumer will
-# *not* recieve an event for that payout change.
-modifier_change_response = request_submit_response
+## `note_add`
+Fired when a Note is added to a User.
 
-
-role_change_hook = {
-    'event': 'role_change',
-    'role': {
-        'entity': { # The User or Group that that is being added/removed
-            'type': 'group', # Will be either 'user' or 'group'
-            'name': 'Test Alliance', # The name of the User or Group
-            'id': 21,
-            # Also note, the number of members in a Group will not be exposed
-            # via this API.
-        },
-        'permission': 'submit', # Will be one of 'submit', 'review', 'pay',
-                                # 'audit' or 'admin'.
-    },
-    'action': 'add', # Will be one of 'add' or 'remove'
-    'user': { # The user who added or removed the role in question. Like the
-              # payout_change event, this data is not logged within the app.
-        'id': 42,
-        'name': 'paxswill',
-    },
-    # No timestamp, as role changes are not logged within the app. If the
-    # consumer needs that sort of record keeping, they will need to do it
-    # themselves (which is why this hook is here).
-}
-
-
-# This might change in the future, but for now there are no valid responses.
-role_change_response = None
-
-
+### Example
+```python
 note_add_hook = {
     'event': 'note_add',
     'note': ('The text of the note. If there are embedded links, they will not'
@@ -439,21 +410,50 @@ note_add_hook = {
         ],
     },
 }
+```
+
+### Consumer Response
+No responses accepted.
+
+## `role_change`
+Fired when a Permission is added to or removed to from a Division.
+
+### Example
+```python
+role_change_hook = {
+    'event': 'role_change',
+    'role': {
+        'entity': { # The User or Group that that is being added/removed
+            'type': 'group', # Will be either 'user' or 'group'
+            'name': 'Test Alliance', # The name of the User or Group
+            'id': 21,
+            # Also note, the number of members in a Group will not be exposed
+            # via this API.
+        },
+        'permission': 'submit', # Will be one of 'submit', 'review', 'pay',
+                                # 'audit' or 'admin'.
+    },
+    'action': 'add', # Will be one of 'add' or 'remove'
+    'user': { # The user who added or removed the role in question. Like the
+              # payout_change event, this data is not logged within the app.
+        'id': 42,
+        'name': 'paxswill',
+    },
+    # No timestamp, as role changes are not logged within the app. If the
+    # consumer needs that sort of record keeping, they will need to do it
+    # themselves (which is why this hook is here).
+}
+```
+
+### Consumer Response
+No responses accepted.
 
 
-# No response valid for the note_add hook.
-note_add_response = None
+## `login`
+Fired when a User logs in. The intent of this hook is to allow for customized logging setups.
 
-
-#####
-#####
-##### The hooks and responses below here are not even close to being an actual
-##### plan. I'm still thinking about them, but would be interested in your
-##### thoughts on them.
-#####
-#####
-
-# The intent of this hook is to allow for customized logging setups.
+### Example
+```python
 login_hook = {
     'event': 'login',
     'user': {
@@ -469,10 +469,11 @@ login_hook = {
                                  # from. Not sure if I'll keep this data in or
                                  # not.
 }
+```
 
-
-# This will be a special API, probably enabled by a special app configuration
-# option. Even then, this is still up in the air.
+### Consumer Response
+This will be a special API, probably enabled by a special app configuration option. Even then, this is still up in the air.
+```python
 login_response = {
     'divisions': [ # Optional. Divisions to create.
         {
@@ -500,8 +501,13 @@ login_response = {
 
     ],
 }
+```
 
+## `division_add`
+Fired when a Division is created.
 
+## Example
+```python
 division_add_hook = {
     'event': 'division_add',
     'id': 2,
@@ -511,8 +517,11 @@ division_add_hook = {
         'name': 'paxswill',
     },
 }
+```
 
-
+### Consumer Response
+Again, not sure if this should even be included.
+```python
 division_add_response = {
     'roles': [ # Optional. If present, must be an array.
         {
@@ -522,5 +531,4 @@ division_add_response = {
         },
     ],
 }
-
 ```
