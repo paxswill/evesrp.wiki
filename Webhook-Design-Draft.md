@@ -855,13 +855,25 @@ and the other two keys being self explanatory.
 
 ### Request
 A request made to a division to reimburse a user for the loss detailed in a
-killmail.
+killmail. the `payout` and `base_payout` keys are strings of a fixed-point
+number. Instead of using a native JSON number, we're using a string to try to
+maintain data integrity as much as possible and avoid floating-point issues.
+
+Key Name | Description
+-------- | -----------
+`id` | A unique ID number for this specific request. Other requests for this killmail will have different IDs.
+`details` | A string containing additional information about the request.
+`timestamp` | The date and time a request was submitted/created.
+`division` | A [division](#division) object without the `permissions` key.
+`actions` | An array of [action](#action) objects, in reverse chronological order.
+`modifiers` | An aray of [modifier](#modifier) objects, in chronological order.
+`base_payout` | The base payout amount for this request, as a string.
+`payout` | The total payout for this request, computed from the base payout and modifiers.
+`status` | The current status of this request. Will be one of `evaluating`, `approved`, `incomplete`, `rejected` or `paid`.
 
 #### Example
 ```JSON
 {
-    killmail: {
-    },
     "details": "I literally forgot how to broadcast for armor.",
     "timestamp": "2014-07-09T19:43:58.126158",
     "id": 70,
@@ -870,11 +882,136 @@ killmail.
         "name": "A Second Division"
     },
     "actions": [
+        {
+            "user": {
+                "id": 42,
+                "name": "paxswill"
+            },
+            "type": "comment",
+            "note": "",
+            "timestamp": "2015-07-02T19:47:00",
+            "id": 230
+        }
     ],
     "modifiers": [
+        {
+            "type": "absolute",
+            "value": "-5000000",
+            "note": "",
+            "timestamp":"2015-07-02T19:47:00",
+            "id": 543,
+            "void": null
+        },
+        {
+            "type": "relative",
+            "value": 0.1,
+            "note": "Happy little bonus",
+            "timestamp": "2010-12-24T12:24:10",
+            "id": 9001,
+            "void": {
+                "timestamp": "2014-07-02T19:26:00",
+                "user": {
+                    "id": 42,
+                    "name": "paxswill"
+                }
+            }
+        }
     ],
     "base_payout": "100000000",
     "payout": "142500000",
     "status": "approved"
+}
+```
+
+### Action
+Actions are the way reviewers and payers change the status of a request. THey
+are *also* the way users can add a comment to a request.
+
+Key Name | Description
+-------- | -----------
+`user` | The [user](#user) who created the action.
+`type` | A  string of either `comment`, `evaluating`, `approved`, `incomplete`, `rejected`, or `paid`. When something other than `comment`, this action changes the [request](#request)'s status.
+`note` | A string containing additional information about this action.
+`timestamp` | The date and time this action was created.
+`id` | A unique ID number for this action.
+
+#### Example
+```JSON
+{
+    "user": {
+        "id": 42,
+        "name": "paxswill"
+    },
+    "type": "comment",
+    "note": "",
+    "timestamp": "2015-07-02T19:47:00",
+    "id": 230
+}
+```
+
+### Modifier
+Modifiers provide a way for reviewers to change the base payout of a request,
+by either increasing or decreasing the final payout. There are two kinds of
+modifiers available; absolute and relative. Absolute modifiers change the final
+payout by a set amount that does not depend on the value of the base payout.
+Relative modifiers on the other hand modify the final payout as a percentage of
+the base payout. If a modifier has a positive value, it will increase the final
+payout, while negative values will decrease it.
+
+Key Name | Description
+-------- | -----------
+`type` | A string of either `absolute` or `relative`
+`value` | For an absolute modifier, a string of a fixed-point number. For a relative modifier, a double precision floating point number representing a percentage.
+`note` | A string containing a note about this modifier. May be an empty string.
+`timestamp` | The date and time this modifier was initially created.
+`id` | A unique ID number for this modifier.
+`user` | A [user](#user) object without the `notes` key for the user who added/created this modifier.
+`void` | Either `null` if this modifier has not been voided, or a [void object](#void-object)
+
+#### Void Object
+If a modifier has been voided, it will have an object as the value for the
+`void` key.
+
+Key Name | Description
+-------- | -----------
+`timestamp` | The date and time the modifier was voided.
+`user` | A [user](#user) object without the `notes` key for the user who voided the modifier.
+
+#### Examples
+An absolute modifier that has not been voided.
+```JSON
+{
+    "type": "absolute",
+    "value": "-5000000",
+    "note": "",
+    "timestamp":"2015-07-02T19:47:00",
+    "id": 543,
+    "user": {
+        "id": 42,
+        "name": "paxswill"
+    },
+    "void": null
+}
+```
+
+A relative modifier that has been voided.
+```JSON
+{
+    "type": "relative",
+    "value": 0.1,
+    "note": "Happy little bonus",
+    "timestamp": "2010-12-24T12:24:10",
+    "id": 9001,
+    "user": {
+        "id": 22,
+        "name": "Aimi Shihari"
+    },
+    "void": {
+        "timestamp": "2014-07-02T19:26:00",
+        "user": {
+            "id": 42,
+            "name": "paxswill"
+        }
+    }
 }
 ```
