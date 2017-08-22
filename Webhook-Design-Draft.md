@@ -1,4 +1,4 @@
-Just as a meta note, this code blocks on this page are using Python syntax, not JSON. The webhook API will be using JSON, it was just a bit faster for me to write it up like this. I'm going to be going through and fixing up this page later (moving comments out of code blocks and into tables probably, JSON syntax), this is just to start getting some feedback if possible. Comments at [#88](https://github.com/paxswill/evesrp/issues/88).
+Just as a meta note, the code blocks on this page are using Python syntax, not JSON. The webhook API will be using JSON, it was just a bit faster for me to write it up like this. I'm going to be going through and fixing up this page later (moving comments out of code blocks and into tables probably, JSON syntax), this is just to start getting some feedback if possible. Comments at [#88](https://github.com/paxswill/evesrp/issues/88).
 
 ## Events
 ### `request_submit`
